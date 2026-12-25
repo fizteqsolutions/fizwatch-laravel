@@ -2,6 +2,7 @@
 
 namespace FizWatch;
 
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Support\ServiceProvider;
 
@@ -31,11 +32,33 @@ class FizWatchServiceProvider extends ServiceProvider
             ], 'fizwatch-config');
 
             $this->commands([
+                Commands\ReportPackagesCommand::class,
                 Commands\TestCommand::class,
             ]);
         }
 
         $this->registerExceptionHandler();
+        $this->schedulePackageReport();
+    }
+
+    /**
+     * Backup for the deploy step, in apps whose server runs Laravel's scheduler.
+     */
+    private function schedulePackageReport(): void
+    {
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
+            $key = (string) config('fizwatch.key');
+
+            if ($key === '' || ! config('fizwatch.report_packages.enabled', true)) {
+                return;
+            }
+
+            // Spread by key so that every app doesn't report in the same minute.
+            $minute = crc32($key) % 120;
+
+            $schedule->command('fizwatch:report-packages --source=schedule')
+                ->dailyAt(sprintf('%02d:%02d', 21 + intdiv($minute, 60), $minute % 60));
+        });
     }
 
     private function registerExceptionHandler(): void

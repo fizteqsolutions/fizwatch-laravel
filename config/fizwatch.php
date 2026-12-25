@@ -87,4 +87,25 @@ return [
         // \Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Package Reports
+    |--------------------------------------------------------------------------
+    |
+    | "php artisan fizwatch:report-packages" sends the names and versions of
+    | the installed Composer and npm packages, so FizWatch can check them for
+    | security advisories. Only the listed environments report.
+    |
+    | "private" takes name patterns such as "@acme/*". FizWatch lists these
+    | packages but never looks them up on Packagist or npm. Packages from other
+    | registries and repositories are recognised as private by themselves.
+    |
+    */
+
+    'report_packages' => [
+        'enabled' => env('FIZWATCH_REPORT_PACKAGES', true),
+        'environments' => ['production', 'live'],
+        'private' => [],
+    ],
+
 ];

@@ -35,6 +35,7 @@ This publishes `config/fizwatch.php` where you can customize:
 - **`sensitive_fields`** — Request body/query fields replaced with `[Filtered]` before sending (default: `_token`, `password`, `password_confirmation`, `credit_card`, `ssn`, `secret`)
 - **`sensitive_headers`** — HTTP headers replaced with `[Filtered]` (default: `authorization`, `cookie`, `set-cookie`)
 - **`ignored_exceptions`** — Exception classes that should not be reported to FizWatch (default: none)
+- **`report_packages`** — Package reports, see [Reporting packages](#reporting-packages)
 
 ### Filtering exceptions
 
@@ -58,6 +59,44 @@ php artisan fizwatch:test
 ```
 
 This sends a test exception to your FizWatch instance. You should see it appear on your dashboard immediately.
+
+## Reporting packages
+
+FizWatch can list your app's Composer and npm packages and alert you when one has a security advisory. Send the list with:
+
+```bash
+php artisan fizwatch:report-packages
+```
+
+Run it after every deploy. With [Deployer](https://deployer.org), add this to `deploy.php`:
+
+```php
+task('fizwatch:packages', function () {
+    writeln(run('{{bin/php}} {{current_path}}/artisan fizwatch:report-packages --source=deploy || true'));
+})->desc('Send the package list to FizWatch');
+
+after('deploy:success', 'fizwatch:packages');
+```
+
+If the server also runs Laravel's scheduler, the package sends the list once a day on its own, between 21:00 and 23:00. The scheduler is optional.
+
+**What is sent:** the name and version of each package, whether it is a dev or a direct dependency, whether it comes from the public registry, and `APP_URL`. The lock files themselves, download links and repository addresses are never sent.
+
+`composer.lock` is required. `package-lock.json` is optional and must be version 2 or 3 (npm 7 or newer). If a file can't be read, nothing is sent.
+
+Only the `production` and `live` environments report. Change this in the published config:
+
+```php
+// config/fizwatch.php
+
+'report_packages' => [
+    'enabled' => env('FIZWATCH_REPORT_PACKAGES', true),
+    'environments' => ['production', 'live'],
+    'private' => ['@acme/*'],
+],
+```
+
+`private` is for private npm packages hosted on registry.npmjs.org, which can't be recognised from the lock file. FizWatch lists private packages but never looks them up on Packagist or npm. Packages from your own repositories or registries are treated as private automatically.
 
 ## How it works
 

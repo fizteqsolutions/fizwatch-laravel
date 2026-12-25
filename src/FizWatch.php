@@ -10,6 +10,7 @@ class FizWatch
     private const MAX_STACKTRACE_FRAMES = 50;
     private const MAX_STRING_LENGTH = 10000;
     private const FILTERED_VALUE = '[Filtered]';
+    private const PACKAGES_TIMEOUT = 15;
 
     public function __construct(
         private ?string $url,
@@ -93,6 +94,17 @@ class FizWatch
             'status' => $response->status(),
             'body' => $response->json() ?? $response->body(),
         ];
+    }
+
+    /**
+     * Send the list of installed packages. Throws when FizWatch cannot be reached.
+     *
+     * @param  array{source: string, app_url: string|null, composer: array, npm: array|null}  $payload
+     * @return \Illuminate\Http\Client\Response
+     */
+    public function sendPackages(array $payload)
+    {
+        return $this->send($payload, '/api/v1/packages', max($this->timeout, self::PACKAGES_TIMEOUT));
     }
 
     private function buildPayload(\Throwable $e): array
@@ -240,14 +252,14 @@ class FizWatch
     /**
      * @return \Illuminate\Http\Client\Response
      */
-    private function send(array $payload)
+    private function send(array $payload, string $path = '/api/v1/errors', ?int $timeout = null)
     {
-        return Http::timeout($this->timeout)
+        return Http::timeout($timeout ?? $this->timeout)
             ->acceptJson()
             ->withHeaders([
                 'X-FizWatch-Key' => $this->key,
             ])
-            ->post(rtrim($this->url, '/') . '/api/v1/errors', $payload);
+            ->post(rtrim($this->url, '/') . $path, $payload);
     }
 
     /**
