@@ -6,6 +6,7 @@ use FizWatch\FizWatch;
 use FizWatch\LockFileReader;
 use Illuminate\Console\Command;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 
@@ -110,7 +111,7 @@ class ReportPackagesCommand extends Command
                 return null;
             }
 
-            $failure = "it answered with HTTP {$response->status()}.";
+            $failure = "it answered with HTTP {$response->status()}." . $this->explanation($response);
 
             if (! $response->serverError()) {
                 break;
@@ -118,6 +119,16 @@ class ReportPackagesCommand extends Command
         }
 
         return $failure;
+    }
+
+    /**
+     * FizWatch names the package it could not accept.
+     */
+    private function explanation(Response $response): string
+    {
+        $message = $response->status() === 422 ? $response->json('message') : null;
+
+        return is_string($message) ? ' ' . substr($message, 0, 300) : '';
     }
 
     private function pause(int $seconds): void

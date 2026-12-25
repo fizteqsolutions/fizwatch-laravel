@@ -160,6 +160,15 @@ class ReportPackagesCommandTest extends TestCase
         Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context) => ! str_contains($message . json_encode($context), 'fiz_secret_key'))->once();
     }
 
+    public function test_shows_which_package_was_refused(): void
+    {
+        Http::fake(['*' => Http::response(['message' => 'The composer list has an invalid entry at position 3 (a b).'], 422)]);
+
+        $this->artisan('fizwatch:report-packages')->expectsOutputToContain('position 3 (a b)')->assertExitCode(1);
+
+        Http::assertSentCount(1);
+    }
+
     public function test_an_unreadable_lock_file_sends_nothing(): void
     {
         $this->write('package-lock.json', '{broken');
@@ -195,6 +204,7 @@ class ReportPackagesCommandTest extends TestCase
             $events = $this->reportEvents();
             $this->assertCount(1, $events);
             $this->assertMatchesRegularExpression('/^[0-5]?\d 2[12] \* \* \*$/', $events[0]->expression);
+            $this->assertTrue($events[0]->runInBackground);
         }
     }
 

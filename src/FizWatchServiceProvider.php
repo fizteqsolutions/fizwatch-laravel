@@ -57,7 +57,9 @@ class FizWatchServiceProvider extends ServiceProvider
             $minute = crc32($key) % 120;
 
             $schedule->command('fizwatch:report-packages --source=schedule')
-                ->dailyAt(sprintf('%02d:%02d', 21 + intdiv($minute, 60), $minute % 60));
+                ->dailyAt(sprintf('%02d:%02d', 21 + intdiv($minute, 60), $minute % 60))
+                // In the foreground, Laravel reports a failure as an exception of the app itself.
+                ->runInBackground();
         });
     }
 
