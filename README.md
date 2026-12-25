@@ -62,13 +62,18 @@ This sends a test exception to your FizWatch instance. You should see it appear 
 
 ## Reporting packages
 
-FizWatch can list your app's Composer and npm packages and alert you when one has a security advisory. Send the list with:
+FizWatch can list the Composer and npm packages of your app and check them every night for security advisories. For that, the app has to send its package list. There are two ways, and you can use both:
 
-```bash
-php artisan fizwatch:report-packages
-```
+| | Set up | When it sends |
+|---|---|---|
+| **Deploy step** (recommended) | Add it once to each project's deploy script | Right after every deploy |
+| **Daily schedule** | Nothing, if the server already runs Laravel's scheduler | Once a day, between 21:00 and 23:00 in the app's scheduler timezone |
 
-Run it after every deploy. With [Deployer](https://deployer.org), add this to `deploy.php`:
+The nightly check runs on the FizWatch server. It covers every project that has sent its list at least once, whether or not the app has a cron.
+
+### Deploy step
+
+With [Deployer](https://deployer.org), add this to `deploy.php`:
 
 ```php
 task('fizwatch:packages', function () {
@@ -78,13 +83,41 @@ task('fizwatch:packages', function () {
 after('deploy:success', 'fizwatch:packages');
 ```
 
-If the server also runs Laravel's scheduler, the package sends the list once a day on its own, between 21:00 and 23:00. The scheduler is optional.
+`|| true` keeps a deploy from failing when FizWatch can't be reached. With another deploy tool, run this as the last step, in the new release:
 
-**What is sent:** the name and version of each package, whether it is a dev or a direct dependency, whether it comes from the public registry, and `APP_URL`. The lock files themselves, download links and repository addresses are never sent.
+```bash
+php artisan fizwatch:report-packages --source=deploy || true
+```
 
-`composer.lock` is required. `package-lock.json` is optional and must be version 2 or 3 (npm 7 or newer). If a file can't be read, nothing is sent.
+Projects without a cron rely on this step alone.
 
-Only the `production` and `live` environments report. Change this in the published config:
+### Daily schedule
+
+The package adds the daily report to Laravel's scheduler by itself. You don't have to change any code or config, even if you published `config/fizwatch.php` with an older version. Each project gets its own fixed minute, so they don't all report at once.
+
+The package can't create the cron entry that runs the scheduler. If the server doesn't have it yet, add [Laravel's usual one](https://laravel.com/docs/scheduling#running-the-scheduler):
+
+```
+* * * * * cd /path-to-your-project && php artisan schedule:run >> /dev/null 2>&1
+```
+
+`php artisan schedule:list` shows `fizwatch:report-packages` when it is registered.
+
+### Requirements
+
+- `FIZWATCH_URL` and `FIZWATCH_KEY` are set.
+- `APP_ENV` is `production` or `live`. Other environments are skipped unless you list them in the config, see [Settings](#settings).
+- `composer.lock` is on the server. `package-lock.json` is optional and must be version 2 or 3 (npm 7 or newer). If a file can't be read, nothing is sent.
+
+To send the list by hand, or to see why it isn't sent, run `php artisan fizwatch:report-packages`. Failed reports are also written to the app's log as a warning.
+
+### What is sent
+
+The name and version of each package, whether it is a dev or a direct dependency, whether it comes from the public registry, and `APP_URL`. The lock files themselves, download links and repository addresses are never sent.
+
+### Settings
+
+To report from other environments, change the list in the published config. `FIZWATCH_REPORT_PACKAGES=false` in `.env` turns reports off, both the daily one and the deploy step.
 
 ```php
 // config/fizwatch.php
